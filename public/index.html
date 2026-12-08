@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warisan Mandar: The Lost Kingdom</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0b141c;
+      color: #eef4f8;
+      overflow: hidden;
+      user-select: none;
+    }
+    #viewport { width: 100vw; height: 100vh; cursor: crosshair; }
+
+    /* Bilah Sinematik (Letterbox 16:9) saat Opening Cutscene */
+    #cinema-bars {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 95;
+    }
+    .cinema-bar-top, .cinema-bar-bottom {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 58px;
+      background: #000000;
+    }
+    .cinema-bar-top { top: 0; }
+    .cinema-bar-bottom { bottom: 0; }
+    #btn-skip-cutscene {
+      pointer-events: auto;
+      position: fixed;
+      bottom: 14px;
+      right: 22px;
+      padding: 7px 14px;
+      background: rgba(20, 36, 51, 0.85);
+      color: #f0b95b;
+      border: 1px solid rgba(240, 185, 91, 0.55);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #btn-skip-cutscene:hover { background: #1e364d; }
+
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 95px rgba(220, 38, 38, 0.85);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 45;
+    }
+
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #13283a, #09121a);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 120;
+      transition: opacity 0.4s ease;
+    }
+    #loading-overlay h1 { color: #f0b95b; letter-spacing: 2px; font-size: 26px; margin-bottom: 10px; }
+    #loading-text { color: #9ec0d8; font-size: 14px; }
+
+    /* Menu Utama (Title Screen) */
+    #title-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8, 16, 24, 0.55) 0%, rgba(8, 16, 24, 0.84) 100%);
+      backdrop-filter: blur(3px);
+      align-items: center;
+      justify-content: center;
+      z-index: 110;
+    }
+    .title-card {
+      width: 560px;
+      max-width: 92vw;
+      background: rgba(14, 25, 36, 0.92);
+      border: 1px solid rgba(240, 185, 91, 0.5);
+      border-radius: 14px;
+      padding: 28px 30px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .title-subtitle {
+      font-size: 12px;
+      letter-spacing: 2.5px;
+      color: #74c69d;
+      text-transform: uppercase;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .title-card h1 {
+      font-size: 28px;
+      color: #f0b95b;
+      letter-spacing: 1.5px;
+      margin-bottom: 10px;
+    }
+    .title-desc {
+      font-size: 13px;
+      color: #c5d7e5;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+    #save-slot-info {
+      background: #162636;
+      border: 1px dashed #35506b;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 12px;
+      color: #ffd166;
+      margin-bottom: 18px;
+    }
+    .title-btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .title-btn {
+      padding: 12px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.2s ease;
+    }
+    .title-btn:active { transform: scale(0.98); }
+    .title-btn.primary { background: #f0b95b; color: #0b141c; }
+    .title-btn.primary:hover { background: #ffd166; }
+    .title-btn.secondary { background: #52b788; color: #0b141c; }
+    .title-btn.secondary:hover { background: #74c69d; }
+    .controls-summary {
+      text-align: left;
+      background: #101c28;
+      border: 1px solid #24394d;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 11.5px;
+      color: #9eb3c4;
+      line-height: 1.6;
+    }
+    .controls-summary strong { color: #eef4f8; }
+
+    #hud-top-left {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: rgba(11, 20, 28, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(240, 185, 91, 0.35);
+      border-radius: 10px;
+      padding: 12px 16px;
+      max-width: 340px;
+      pointer-events: none;
+    }
+    #hud-region-name { color: #f0b95b; font-size: 15px; font-weight: 700; }
+    #hud-region-desc { font-size: 12px; color: #c5d7e5; margin-top: 4px; line-height: 1.4; }
+    #hud-time { margin-top: 8px; font-size: 12px; color: #74c69d; font-weight: 600; }
+    #hud-shelter { margin-top: 4px; font-size: 12px; font-weight: 600; color: #9bb3c7; }
+    #hud-cam-mode { margin-top: 3px; font-size: 11px; color: #9bb3c7; }
+
+    .quest-box {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #2e465c;
+    }
+    #hud-quest-title { font-size: 12px; font-weight: 700; color: #ffd166; }
+    #hud-quest-obj { font-size: 11.5px; color: #d8e6f2; margin-top: 3px; line-height: 1.35; }
+
+    #hud-survival {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      width: 260px;
+      background: rgba(11, 20, 28, 0.84);
+      backdrop-filter: blur(6px);
+      border: 1px solid #263b4e;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .stat-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; pointer-events: none; }
+    .stat-label { width: 62px; color: #c5d7e5; font-weight: 600; }
+    .stat-track { flex: 1; height: 8px; background: #1a2b3a; border-radius: 4px; overflow: hidden; }
+    .stat-fill { height: 100%; width: 100%; transition: width 0.12s linear; }
+    #bar-health { background: linear-gradient(90deg, #d9434e, #ff6b6b); }
+    #bar-stamina { background: linear-gradient(90deg, #e09f3e, #f4d35e); }
+    #bar-hunger { background: linear-gradient(90deg, #52b788, #74c69d); }
+    #bar-thirst { background: linear-gradient(90deg, #219ebc, #62c3e5); }
+
+    .survival-btn-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 4px; }
+    .hud-action-btn {
+      padding: 7px 4px;
+      background: #d99b38;
+      color: #0b141c;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .hud-action-btn:hover { background: #f0b95b; }
+    .hud-action-btn.build { background: #52b788; }
+    .hud-action-btn.build:hover { background: #74c69d; }
+    .hud-action-btn.journal { background: #4cc9f0; }
+    .hud-action-btn.journal:hover { background: #80daff; }
+
+    #hotbar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      background: rgba(11, 20, 28, 0.84);
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid #2b4156;
+      pointer-events: none;
+    }
+    .hotbar-slot {
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #142433;
+      border: 1px solid #263b4e;
+      font-size: 11.5px;
+      color: #b7cad8;
+    }
+    .hotbar-slot.active {
+      border-color: #f0b95b;
+      background: #23384d;
+      color: #ffe3a8;
+      font-weight: 700;
+    }
+
+    #minimap-box {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(11, 20, 28, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(240, 185, 91, 0.38);
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+    }
+    #minimap-canvas { border-radius: 50%; display: block; }
+    .minimap-legend { font-size: 10px; color: #9eb3c4; letter-spacing: 0.3px; }
+
+    #build-banner, #sailing-hud {
+      display: none;
+      position: fixed;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(14, 34, 28, 0.92);
+      border: 1px solid #52b788;
+      color: #d8f3dc;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      text-align: center;
+      pointer-events: none;
+      max-width: 90vw;
+    }
+    #sailing-hud {
+      background: rgba(11, 28, 42, 0.92);
+      border-color: #4cc9f0;
+      color: #e0f7ff;
+    }
+
+    #hud-controls {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      background: rgba(11, 20, 28, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid #2a3f54;
+      border-radius: 10px;
+      padding: 11px 13px;
+      width: 230px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .ctrl-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #74c69d;
+      font-weight: 700;
+    }
+    .ctrl-group label { display: block; color: #9bb3c7; margin-bottom: 3px; font-weight: 600; font-size: 11.5px; }
+    select, input[type="range"] {
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid #35506b;
+      background: #142433;
+      color: #ffffff;
+      font-size: 11.5px;
+    }
+    #btn-quick-save {
+      padding: 6px;
+      background: #2b4c6f;
+      color: #e0f2fe;
+      border: 1px solid #4cc9f0;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    #btn-quick-save:hover { background: #386391; }
+
+    #btn-toggle-audio {
+      padding: 6px;
+      background: #1f3b2e;
+      color: #a7f3d0;
+      border: 1px solid #52b788;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    #btn-toggle-audio:hover { background: #274c3b; }
+
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      margin: -3px 0 0 -3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.75);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+    }
+
+    #pointer-hint {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, 26px);
+      background: rgba(11, 20, 28, 0.85);
+      border: 1px solid #f0b95b;
+      color: #f0b95b;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12.5px;
+      pointer-events: none;
+    }
+
+    #interact-prompt {
+      display: none;
+      position: fixed;
+      bottom: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 28, 40, 0.92);
+      border: 1px solid #f0b95b;
+      color: #ffe3a8;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    #toast-msg {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 28, 40, 0.94);
+      border: 1px solid #74c69d;
+      color: #e9f5ee;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      max-width: 560px;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 12, 18, 0.84);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      z-index: 90;
+    }
+    .bag-card {
+      width: 760px;
+      max-width: 94vw;
+      max-height: 84vh;
+      background: #101c28;
+      border: 1px solid #35506b;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .bag-header {
+      padding: 14px 18px;
+      background: #162636;
+      border-bottom: 1px solid #2b4156;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .bag-header h2 { font-size: 16px; color: #f0b95b; }
+    .close-modal-btn {
+      background: #2b4156;
+      color: #fff;
+      border: none;
+      padding: 6px 13px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .bag-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .bag-col h3 { font-size: 13.5px; color: #74c69d; margin-bottom: 10px; border-bottom: 1px solid #24394d; padding-bottom: 6px; }
+    .bag-row {
+      background: #162433;
+      border: 1px solid #24394d;
+      border-radius: 8px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .qty-badge { background: #263d52; color: #f0b95b; padding: 2px 7px; border-radius: 4px; font-size: 11px; white-space: nowrap; }
+    .item-sub { color: #9eb3c4; font-size: 11.5px; margin-top: 2px; line-height: 1.4; }
+    .item-req { color: #f4d35e; font-size: 11.5px; margin-top: 4px; font-weight: 600; }
+    .mini-btn {
+      padding: 6px 11px;
+      border: none;
+      border-radius: 6px;
+      background: #52b788;
+      color: #0b141c;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mini-btn.craft-btn { background: #d99b38; }
+    .mini-btn:disabled { background: #324659; color: #7f93a3; cursor: not-allowed; }
+
+    .j-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 18px;
+      background: #12202e;
+      border-bottom: 1px solid #24394d;
+    }
+    .j-tab-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #2b4156;
+      background: #162636;
+      color: #b7cad8;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .j-tab-btn.active {
+      background: #f0b95b;
+      color: #0b141c;
+      border-color: #f0b95b;
+    }
+    #journal-content { padding: 16px 18px; overflow-y: auto; }
+
+    .info-stat {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #162433;
+      border: 1px solid #263d52;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .info-stat strong { color: #ffd166; }
+  </style>
+</head>
+<body>
+  <div id="damage-vignette"></div>
+
+  <!-- Bilah Sinematik Opening Cutscene -->
+  <div id="cinema-bars">
+    <div class="cinema-bar-top"></div>
+    <div class="cinema-bar-bottom"></div>
+    <button id="btn-skip-cutscene">Lewati Cutscene [Space]</button>
+  </div>
+
+  <div id="loading-overlay">
+    <h1>WARISAN MANDAR: THE LOST KINGDOM</h1>
+    <div id="loading-text">Memuat pulau, Perahu Sandeq, & Peta Bahari...</div>
+  </div>
+
+  <!-- Intro video saat memulai petualangan baru -->
+  <div id="intro-video-overlay" style="display:none; position:fixed; inset:0; z-index:10000; background:#000; align-items:center; justify-content:center;">
+    <video id="intro-video" playsinline preload="auto" style="width:100%; height:100%; object-fit:contain; background:#000;">
+      <source src="./assets/intro-petualangan.mp4" type="video/mp4">
+    </video>
+    <button id="btn-skip-intro-video" style="position:absolute; right:28px; bottom:28px; z-index:2; padding:12px 22px; border:1px solid #e9c477; border-radius:8px; background:rgba(12,25,20,.88); color:#fff; font-weight:700; cursor:pointer;">Lewati Intro ⏭</button>
+  </div>
+
+  <!-- Menu Utama (Title Screen) -->
+  <div id="title-screen">
+    <div class="title-card">
+      <div class="title-subtitle">Petualangan Survival & Budaya Bahari</div>
+      <h1>WARISAN MANDAR:<br>THE LOST KINGDOM</h1>
+      <p class="title-desc">
+        Terdampar di pulau misterius setelah badai besar menghantam Perahu Sandeq milikmu. Bertahanlah hidup, telusuri 7 Naskah Lontaraq, dan satukan pusaka Kerajaan Tammajarra!
+      </p>
+      <div id="save-slot-info">Memeriksa data simpanan...</div>
+      <div class="title-btn-group">
+        <button class="title-btn secondary" id="btn-continue-game" style="display:none;">📂 Lanjutkan Permainan Tersimpan</button>
+        <button class="title-btn primary" id="btn-new-game">⛵ Mulai Petualangan Baru</button>
+      </div>
+      <div class="controls-summary">
+        <strong>Panduan Kontrol Singkat:</strong><br>
+        • <strong>WASD</strong>: Gerak / Kemudi Sandeq &nbsp;|&nbsp; <strong>Shift</strong>: Lari / Angin Kencang &nbsp;|&nbsp; <strong>Space</strong>: Lompat<br>
+        • <strong>E</strong>: Ambil / Baca Lontaraq / Naik Sandeq &nbsp;|&nbsp; <strong>G</strong>: Memancing &nbsp;|&nbsp; <strong>T</strong>: Bertani<br>
+        • <strong>I</strong>: Tas & Crafting &nbsp;|&nbsp; <strong>V</strong>: Mode Bangun &nbsp;|&nbsp; <strong>J</strong>: Jurnal &nbsp;|&nbsp; <strong>K</strong>: Simpan &nbsp;|&nbsp; <strong>H</strong>: Foto
+      </div>
+    </div>
+  </div>
+
+  <div id="viewport"></div>
+  <div id="crosshair"></div>
+  <div id="pointer-hint">Klik layar untuk mengontrol kamera (Tekan ESC untuk lepas kursor)</div>
+  <div id="interact-prompt"></div>
+  <div id="build-banner"></div>
+  <div id="sailing-hud"><div id="sailing-speed-text"></div></div>
+  <div id="toast-msg"></div>
+
+  <div id="hud-top-left">
+    <div id="hud-region-name">1. Pantai Terdampar</div>
+    <div id="hud-region-desc">Memuat wilayah...</div>
+    <div id="hud-time">Waktu: Hari 1 • 09:30 WITA</div>
+    <div id="hud-shelter">☀️ Kondisi Cuaca Aman</div>
+    <div id="hud-cam-mode">Kamera: Third Person (C)</div>
+
+    <div class="quest-box">
+      <div id="hud-quest-title">Misi I: Jejak Kerajaan yang Hilang</div>
+      <div id="hud-quest-obj">Memuat petunjuk awal...</div>
+    </div>
+  </div>
+
+  <div id="hud-survival">
+    <div class="stat-row">
+      <span class="stat-label">Health</span>
+      <div class="stat-track"><div class="stat-fill" id="bar-health"></div></div>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Stamina</span>
+      <div class="stat-track"><div class="stat-fill" id="bar-stamina"></div></div>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Hunger</span>
+      <div class="stat-track"><div class="stat-fill" id="bar-hunger"></div></div>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Thirst</span>
+      <div class="stat-track"><div class="stat-fill" id="bar-thirst"></div></div>
+    </div>
+    <div class="survival-btn-row">
+      <button class="hud-action-btn" id="btn-open-bag">🎒 Tas [I]</button>
+      <button class="hud-action-btn build" id="btn-toggle-build">🔨 Bangun [V]</button>
+      <button class="hud-action-btn journal" id="btn-open-journal">📜 Jurnal [J]</button>
+    </div>
+  </div>
+
+  <div id="hotbar">
+    <div class="hotbar-slot active" id="slot-1">[1] ✋ Tangan</div>
+    <div class="hotbar-slot" id="slot-2">[2] 🪓 Parang (0)</div>
+    <div class="hotbar-slot" id="slot-3">[3] 🔱 Tombak (0)</div>
+    <div class="hotbar-slot" id="slot-4">[4] 🎣 Pancing (0)</div>
+  </div>
+
+  <div id="minimap-box">
+    <canvas id="minimap-canvas" width="144" height="144"></canvas>
+    <div class="minimap-legend">⛵ Sandeq &nbsp;•&nbsp; 🟨 Boyang &nbsp;•&nbsp; 🟪 Altar</div>
+  </div>
+
+  <div id="hud-controls">
+    <div class="ctrl-header-row">
+      <span>🧭 Kontrol & Sistem</span>
+      <span id="hud-fps">60 FPS</span>
+    </div>
+    <button id="btn-quick-save">💾 Simpan Game [K]</button>
+    <button id="btn-toggle-audio">🔊 Audio Aktif [M]</button>
+    <div class="ctrl-group">
+      <label for="volume-slider">Volume Suara & Musik</label>
+      <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.90" />
+    </div>
+    <div class="ctrl-group">
+      <label for="quality-select">Kualitas Grafis</label>
+      <select id="quality-select">
+        <option value="high">Tinggi (Bayangan HD)</option>
+        <option value="medium">Sedang (Seimbang)</option>
+        <option value="low">Rendah (Performa Cepat)</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label for="region-select">Teleportasi Wilayah (Uji)</label>
+      <select id="region-select"></select>
+    </div>
+    <div class="ctrl-group">
+      <label for="weather-select">Cuaca</label>
+      <select id="weather-select">
+        <option value="cerah">Cerah</option>
+        <option value="mendung">Mendung</option>
+        <option value="hujan">Hujan Tropis</option>
+        <option value="badai">Badai & Kilat</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label for="time-slider">Uji Siklus Siang / Malam</label>
+      <input type="range" id="time-slider" min="0" max="24" step="0.2" value="9.5" />
+    </div>
+  </div>
+
+  <!-- Modal Game Over / Pingsan -->
+  <div id="gameover-modal" class="modal-backdrop">
+    <div class="bag-card" style="max-width:480px;border-color:#ff6b6b;">
+      <div class="bag-header" style="background:#331518;">
+        <h2 style="color:#ff8fa3;">💀 ANTO PINGSAN KELELAHAN</h2>
+      </div>
+      <div style="padding:20px;line-height:1.6;font-size:13.5px;color:#eef4f8;">
+        <p style="margin-bottom:16px;">
+          Kondisi fisikmu melemah akibat ganasnya alam pulau dan malam yang dingin. Pilih tindakan untuk melanjutkan petualangan:
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="mini-btn" id="btn-gameover-load" style="padding:10px;">📂 Muat Simpanan Terakhir</button>
+          <button class="mini-btn craft-btn" id="btn-gameover-respawn" style="padding:10px;">🏖️ Bangkit Kembali di Pantai Terdampar</button>
+          <button class="close-modal-btn" id="btn-gameover-menu" style="padding:10px;">🏠 Kembali ke Menu Utama</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tas & Crafting -->
+  <div id="bag-modal" class="modal-backdrop">
+    <div class="bag-card">
+      <div class="bag-header">
+        <h2>🎒 Tas Penyimpanan & Crafting Mandar</h2>
+        <button class="close-modal-btn" id="btn-close-bag">Tutup [I / ESC]</button>
+      </div>
+      <div class="bag-body">
+        <div class="bag-col">
+          <h3>Isi Tas (Klik untuk Makan/Minum/Pakai)</h3>
+          <div id="inventory-list"></div>
+        </div>
+        <div class="bag-col">
+          <h3>Resep Crafting & Memasak</h3>
+          <div id="crafting-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Peti Penyimpanan Kayu -->
+  <div id="chest-modal" class="modal-backdrop">
+    <div class="bag-card">
+      <div class="bag-header">
+        <h2>📦 Peti Penyimpanan Kayu</h2>
+        <button class="close-modal-btn" id="btn-close-chest">Tutup [E / ESC]</button>
+      </div>
+      <div class="bag-body">
+        <div class="bag-col">
+          <h3>Barang di Tas Anto</h3>
+          <div id="chest-bag-list"></div>
+        </div>
+        <div class="bag-col">
+          <h3>Isi Peti Penyimpanan</h3>
+          <div id="chest-storage-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Jurnal Misi, Naskah Lontaraq, & 7 Pusaka -->
+  <div id="journal-modal" class="modal-backdrop">
+    <div class="bag-card">
+      <div class="bag-header">
+        <h2>📜 Jurnal Penelitian Anto — Warisan Tammajarra</h2>
+        <button class="close-modal-btn" id="btn-close-journal">Tutup [J / ESC]</button>
+      </div>
+      <div class="j-tabs">
+        <button class="j-tab-btn active" data-tab="quests">🧭 Misi Utama</button>
+        <button class="j-tab-btn" data-tab="lontaraq">📜 Naskah Lontaraq (7)</button>
+        <button class="j-tab-btn" data-tab="artifacts">✨ 7 Artefak Pusaka</button>
+        <button class="j-tab-btn" data-tab="symbols">🔷 Simbol Mandar (14)</button>
+      </div>
+      <div id="journal-content"></div>
+    </div>
+  </div>
+
+  <!-- Modal Ritual Altar & Pilihan 2 Ending -->
+  <div id="epilogue-modal" class="modal-backdrop">
+    <div class="bag-card" style="max-width:600px;border-color:#ffd166;">
+      <div class="bag-header" style="background:#1f2c1e;">
+        <h2>✨ MISTERI KERAJAAN TAMMAJARRA TERUNGKAP!</h2>
+      </div>
+      <div style="padding:20px;line-height:1.65;font-size:13.5px;color:#e9f5ee;">
+        <p style="margin-bottom:12px;">
+          Ketika ketujuh pusaka diletakkan di atas <strong>Altar Istana Tua</strong>, pilar cahaya emas memancar menembus langit pulau. Prasasti batu membuka pesan terakhir para leluhur Mandar:
+        </p>
+        <p style="margin-bottom:14px;color:#ffd166;font-style:italic;">
+          "Kerajaan Tammajarra tidak pernah musnah oleh badai—ia menyatu dengan laut dan pulau ini, menjaga persaudaraan antara pelaut, hutan, dan gunung bagi siapa saja yang menghormati alam."
+        </p>
+        <p style="color:#9ec0d8;font-size:12.5px;margin-bottom:16px;">
+          Penjaga malam kini damai menghormatimu. Pilih langkah akhirmu sebagai peneliti warisan Mandar:
+        </p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+          <button class="mini-btn" id="btn-choose-sandbox">🏝️ Tetap Menjaga Pulau (Sandbox)</button>
+          <button class="mini-btn craft-btn" id="btn-close-epilogue">⛵ Berlayar Pulang ke Cakrawala (True Ending)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Layar Tamat (True Ending: Pulang Membawa Warisan) -->
+  <div id="finale-modal" class="modal-backdrop">
+    <div class="bag-card" style="max-width:620px;border-color:#f0b95b;">
+      <div class="bag-header" style="background:#192b3c;">
+        <h2>⛵ TAMAT — PULANG MEMBAWA WARISAN MANDAR</h2>
+      </div>
+      <div style="padding:22px;line-height:1.65;font-size:13.5px;color:#eef4f8;">
+        <p style="margin-bottom:12px;">
+          Dengan layar putih <strong>Perahu Sandeq</strong> terkembang penuh dan <strong>Kompas Samudra</strong> di tangan, Anto membelah ombak pagi meninggalkan Pulau Tammajarra menuju daratan utama.
+        </p>
+        <p style="margin-bottom:16px;color:#ffd166;">
+          Seluruh terjemahan <strong>Naskah Lontaraq</strong> dan kisah keluhuran budaya bahari Mandar kini selamat di dalam jurnal penelitianmu untuk diwariskan kepada generasi mendatang.
+        </p>
+        <div id="finale-stats" style="margin-bottom:18px;"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+          <button class="mini-btn" id="btn-finale-continue">🏝️ Lanjut Jelajah Bebas</button>
+          <button class="mini-btn craft-btn" id="btn-finale-restart">🔄 Main Ulang dari Awal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

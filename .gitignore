@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
+
+# File mentah Mixamo/Blender: disimpan pribadi, tidak dipublikasikan
+animasi_bersih/
+*.blend
+*.blend1
+*.fbx
