@@ -68,7 +68,14 @@ npm run build    # membuat versi siap publikasi (folder dist)
 | C / H / M / K | Ganti kamera / sembunyikan HUD / audio / simpan |
 
 ## Dokumentasi
-Screenshot permainan belum ditambahkan.
+### Thumbnail
+![Menu utama](docs/screenshots/Thumbnail.jpg)
+
+### Gameplay
+![Gameplay](docs/screenshots/gameplay.jpeg)
+
+### Jurnal
+![Jurnal](docs/screenshots/jurnal.jpeg)
 
 ## Tim Pengembang
 |  No. |                 NAMA              |    NIM   | 
