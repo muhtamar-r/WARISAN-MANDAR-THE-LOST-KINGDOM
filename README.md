@@ -71,7 +71,12 @@ npm run build    # membuat versi siap publikasi (folder dist)
 Screenshot permainan belum ditambahkan.
 
 ## Tim Pengembang
-Nama dan NIM anggota akan dilengkapi.
+|  No. |                 NAMA              |    NIM   | 
+| ---  |-----------------------------------|----------|
+|  1   | MUHTAMAR RAHMADI                  | 47226009 |
+|  2   | LA ODE MIRAJTULAH RAJAB PUTRA ALI | 47226020 | 
+|  3   | MUHAMMAD IMAM FATHANA             | 47226013 | 
+|  4   | ARYO SAPUTRA                      | 47226018 | 
 
 ## Dosen Pengampu
 - Alvian Bastian, S.ST., M.Sc.
